@@ -1,0 +1,41 @@
+name: Upstream authorship
+
+"on":
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: upstream-authorship-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  declaration:
+    name: Authorship declaration
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check the declaration at the start of the PR body
+        shell: python
+        run: |
+          import json
+          import os
+          from pathlib import Path
+
+          # Treat the event as data. No checkout, token, or external action is needed.
+          event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+          body = event["pull_request"].get("body") or ""
+          lines = [line.rstrip() for line in body.splitlines() if line.strip()]
+          heading = "## Authorship"
+          text = "I confirm that the changes I am submitting and my description of them contain no material drafted or rewritten by Claude, including drafts made while the tool restriction in .claude/settings.json was lifted, even temporarily."
+          checked = {f"- [{mark}] {text}" for mark in ("x", "X")}
+
+          if (len(lines) < 2 or lines[0] != heading or lines[1] not in checked
+                  or lines.count(heading) != 1 or body.count(text) != 1):
+              raise SystemExit(
+                  "Start the PR body with the original Authorship section from "
+                  ".github/pull_request_template.md. After reviewing the submission, "
+                  "the contributor must personally check its box. See CONTRIBUTING.md."
+              )
+          print("Checked declaration present. Authorship still requires human review.")

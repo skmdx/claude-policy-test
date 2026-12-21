@@ -1,0 +1,54 @@
+name: Upstream Claude Code settings
+
+"on":
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  settings:
+    name: Claude Code tool restriction
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the proposed merge with only the settings file
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /.claude/settings.json
+          sparse-checkout-cone-mode: false
+
+      - name: Verify the shared deny rule
+        shell: python3 -I -S {0}
+        run: |
+          import json
+          from pathlib import Path
+
+          # Inspect one data file. A missing rule says nothing about who wrote the PR.
+          path = Path(".claude/settings.json")
+          if path.parent.is_symlink() or path.is_symlink() or not path.is_file():
+              raise SystemExit("The proposed merge must retain .claude/settings.json as a regular file.")
+
+          def distinct_keys(pairs):
+              obj = dict(pairs)
+              if len(obj) != len(pairs):
+                  raise ValueError("duplicate key")
+              return obj
+
+          def invalid_constant(value):
+              raise ValueError("non-JSON constant")
+
+          try:
+              data = json.loads(path.read_text(encoding="utf-8"),
+                                object_pairs_hook=distinct_keys, parse_constant=invalid_constant)
+          except (OSError, ValueError, RecursionError):
+              raise SystemExit("Use valid UTF-8 JSON with unique keys in .claude/settings.json.")
+
+          permissions = data.get("permissions") if isinstance(data, dict) else None
+          deny = permissions.get("deny") if isinstance(permissions, dict) else None
+          if not isinstance(deny, list) or "*" not in deny or not all(isinstance(x, str) for x in deny):
+              raise SystemExit('Keep "*" in the permissions.deny string array in .claude/settings.json.')
+          print("The proposed merge retains the shared tool restriction. Authorship requires separate review.")
