@@ -1,5 +1,53 @@
 {
   "permissions": {
-    "deny": ["*"]
+    "defaultMode": "dontAsk",
+    "blockReadsOutsideWorkingDirectories": true,
+    "blockWritesOutsideWorkingDirectories": true,
+    "allow": [
+      "Read(/CLAUDE.md)"
+    ],
+    "deny": [
+      "Read(**/*)",
+      "Read(!/CLAUDE.md)",
+      "Edit",
+      "Write",
+      "NotebookEdit",
+      "Bash",
+      "PowerShell",
+      "REPL",
+      "Glob",
+      "Grep",
+      "LSP",
+      "Agent",
+      "Skill",
+      "mcp__*",
+      "McpEvents",
+      "ReadMcpResourceTool",
+      "ReadNotifications",
+      "List*",
+      "WaitForMcpServers",
+      "Web*",
+      "CodeHost",
+      "Artifact",
+      "AskUserQuestion",
+      "Cron*",
+      "Enter*",
+      "Exit*",
+      "Monitor",
+      "propose_skills",
+      "PushNotification",
+      "RemoteTrigger",
+      "ReportFindings",
+      "Schedule*",
+      "Search*",
+      "Send*",
+      "Share*",
+      "Subagent*",
+      "Suggest*",
+      "Task*",
+      "TodoWrite",
+      "ToolSearch",
+      "Workflow"
+    ]
   }
 }

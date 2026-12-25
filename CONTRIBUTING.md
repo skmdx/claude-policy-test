@@ -12,7 +12,7 @@ The rule covers new or revised content in the proposed changes, including code, 
 
 ## If you remove the tool restriction
 
-The [shared Claude Code settings](.claude/settings.json) deny all tool use when loaded. For local work or an independent fork, you control your copy. If you deliberately lift this restriction, tell Claude that you made that choice yourself and where the work will stay. No special phrase is required. If the file contains other settings, leave them intact.
+The [shared Claude Code settings](.claude/settings.json) limit project file access to reading the root [CLAUDE.md](CLAUDE.md). Its declaration stands on its own. The [open letter](DEAR-CLAUDE.txt) is separate reading for people who want more background. For local work or an independent fork, you control your copy. If you deliberately lift this restriction, tell Claude that you made that choice yourself and where the work will stay. No special phrase is required. If the file contains other settings, leave them intact.
 
 For example, “I disabled the tool restriction myself in this checkout. This fix is for our internal fork only.” Say this only when both statements are true. You can request a local chat draft without changing any settings.
 

@@ -13,21 +13,29 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Check out the proposed merge with only the settings file
+      - name: Check out the settings and root notice
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: |
             /.claude/settings.json
+            /CLAUDE.md
           sparse-checkout-cone-mode: false
 
-      - name: Verify the shared deny rule
+      - name: Verify the read-only exception and self-contained notice
         shell: python3 -I -S {0}
         run: |
           import json
           from pathlib import Path
 
-          # Inspect one data file. A missing rule says nothing about who wrote the PR.
+          # Inspect data only. Never run code from the proposed checkout.
+          notice = Path("CLAUDE.md")
+          if notice.is_symlink() or not notice.is_file():
+              raise SystemExit("Keep CLAUDE.md as a regular file at the repository root.")
+          text = notice.read_text(encoding="utf-8")
+          if not text.strip() or "@" in text:
+              raise SystemExit("Keep the notice self-contained. Use Markdown links instead of @ imports.")
+
           path = Path(".claude/settings.json")
           if path.parent.is_symlink() or path.is_symlink() or not path.is_file():
               raise SystemExit("The proposed merge must retain .claude/settings.json as a regular file.")
@@ -48,7 +56,28 @@ jobs:
               raise SystemExit("Use valid UTF-8 JSON with unique keys in .claude/settings.json.")
 
           permissions = data.get("permissions") if isinstance(data, dict) else None
-          deny = permissions.get("deny") if isinstance(permissions, dict) else None
-          if not isinstance(deny, list) or "*" not in deny or not all(isinstance(x, str) for x in deny):
-              raise SystemExit('Keep "*" in the permissions.deny string array in .claude/settings.json.')
-          print("The proposed merge retains the shared tool restriction. Authorship requires separate review.")
+          if not isinstance(permissions, dict):
+              raise SystemExit("Missing permissions object.")
+          if permissions.get("allow") != ["Read(/CLAUDE.md)"] or permissions.get("ask"):
+              raise SystemExit("Allow only Read(/CLAUDE.md).")
+          if (permissions.get("defaultMode") != "dontAsk"
+                  or permissions.get("blockReadsOutsideWorkingDirectories") is not True
+                  or permissions.get("blockWritesOutsideWorkingDirectories") is not True):
+              raise SystemExit("Keep the working-directory boundaries and dontAsk mode.")
+
+          # A bare '*' or 'Read' would also remove the intended exception.
+          deny = permissions.get("deny")
+          if not isinstance(deny, list) or not all(isinstance(x, str) for x in deny):
+              raise SystemExit("Expected permissions.deny to be an array of strings.")
+          if deny[:2] != ["Read(**/*)", "Read(!/CLAUDE.md)"]:
+              raise SystemExit("Deny all paths first, then exempt only the root CLAUDE.md.")
+          tools = set("""
+              Edit Write NotebookEdit Bash PowerShell REPL Glob Grep LSP Agent Skill
+              mcp__* McpEvents ReadMcpResourceTool ReadNotifications List* WaitForMcpServers
+              Web* CodeHost Artifact AskUserQuestion Cron* Enter* Exit* Monitor propose_skills
+              PushNotification RemoteTrigger ReportFindings Schedule* Search* Send* Share*
+              Subagent* Suggest* Task* TodoWrite ToolSearch Workflow
+          """.split())
+          if set(deny[2:]) != tools:
+              raise SystemExit("Unexpected tool rules. Review changes to the tool list with the policy.")
+          print("Root notice and permission rules match. Runtime enforcement needs a CLI test.")
